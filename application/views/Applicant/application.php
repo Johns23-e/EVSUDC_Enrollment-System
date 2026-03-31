@@ -1,0 +1,1 @@
+Check your status here! <a href='<?php echo base_url('')?>'>CHECK</a>
