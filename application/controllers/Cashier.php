@@ -187,6 +187,13 @@ class Cashier extends CI_Controller {
         redirect('welcome/login');
     }
     public function clearance() {
+        $active_sy = $this->db
+            ->where('is_started', 1)
+            ->where('is_ended', 0)
+            ->order_by('id', 'DESC')
+            ->get('school_year')
+            ->row();
+
         $data['students'] = $this->db
             ->where('role', 'STUDENT')
             ->get('users')
@@ -214,6 +221,57 @@ class Cashier extends CI_Controller {
             }
         }
         $data['signed'] = $signedStudents;
+
+        // Clearance basis visibility for ease of use (Cashier)
+        $fee_ids_by_type = [];
+        if ($active_sy) {
+            $fees = $this->db->select('fee_id, fee_type')->get('fees')->result();
+            foreach ($fees as $f) {
+                $type = $f->fee_type;
+                if (!isset($fee_ids_by_type[$type])) {
+                    $fee_ids_by_type[$type] = [];
+                }
+                $fee_ids_by_type[$type][] = (int)$f->fee_id;
+            }
+        }
+
+        $basis = [];
+        foreach ($data['students'] as $student) {
+            $basis[$student->id] = [
+                'tuition_paid' => false,
+                'misc_paid' => false,
+                'comlab_paid' => false,
+                'all_paid' => false
+            ];
+
+            if (!$active_sy) {
+                continue;
+            }
+
+            $payments = $this->db
+                ->select('fee_id, payment_status')
+                ->where('user_id', $student->id)
+                ->where('school_year_id', $active_sy->id)
+                ->where('payment_status', 'PAID')
+                ->get('payments')
+                ->result_array();
+            $paid_fee_ids = array_map('intval', array_column($payments, 'fee_id'));
+
+            $tuition_ids = $fee_ids_by_type['TUITION'] ?? [];
+            $misc_ids = $fee_ids_by_type['MISC'] ?? [];
+            $lab_ids = array_merge($fee_ids_by_type['LAB'] ?? [], $fee_ids_by_type['COMPUTER'] ?? []);
+
+            $tuition_ok = !empty($tuition_ids) ? count(array_intersect($tuition_ids, $paid_fee_ids)) === count($tuition_ids) : true;
+            $misc_ok = !empty($misc_ids) ? count(array_intersect($misc_ids, $paid_fee_ids)) === count($misc_ids) : true;
+            $comlab_ok = !empty($lab_ids) ? count(array_intersect($lab_ids, $paid_fee_ids)) === count($lab_ids) : true;
+
+            $basis[$student->id]['tuition_paid'] = $tuition_ok;
+            $basis[$student->id]['misc_paid'] = $misc_ok;
+            $basis[$student->id]['comlab_paid'] = $comlab_ok;
+            $basis[$student->id]['all_paid'] = ($tuition_ok && $misc_ok && $comlab_ok);
+        }
+        $data['clearance_basis'] = $basis;
+
         $this->load->view('cashier/header');
         $this->load->view('cashier/sign_clearance', $data);
     }
@@ -221,6 +279,48 @@ class Cashier extends CI_Controller {
         $student_id = $this->input->post('student_id');
         $status     = $this->input->post('status');
         $faculty_id = $this->session->userdata('user_id');
+
+        // Prevent signing if clearance basis is incomplete
+        if ((int)$status === 1) {
+            $active_sy = $this->db
+                ->where('is_started', 1)
+                ->where('is_ended', 0)
+                ->order_by('id', 'DESC')
+                ->get('school_year')
+                ->row();
+            if (!$active_sy) {
+                echo json_encode(['status' => 'error', 'message' => 'No active school year found.']);
+                return;
+            }
+
+            $fees = $this->db->select('fee_id, fee_type')->get('fees')->result();
+            $tuition_ids = [];
+            $misc_ids = [];
+            $lab_ids = [];
+            foreach ($fees as $f) {
+                if ($f->fee_type === 'TUITION') $tuition_ids[] = (int)$f->fee_id;
+                if ($f->fee_type === 'MISC') $misc_ids[] = (int)$f->fee_id;
+                if ($f->fee_type === 'LAB' || $f->fee_type === 'COMPUTER') $lab_ids[] = (int)$f->fee_id;
+            }
+
+            $paid = $this->db
+                ->select('fee_id')
+                ->where('user_id', $student_id)
+                ->where('school_year_id', $active_sy->id)
+                ->where('payment_status', 'PAID')
+                ->get('payments')
+                ->result_array();
+            $paid_ids = array_map('intval', array_column($paid, 'fee_id'));
+
+            $tuition_ok = empty($tuition_ids) ? true : count(array_intersect($tuition_ids, $paid_ids)) === count($tuition_ids);
+            $misc_ok = empty($misc_ids) ? true : count(array_intersect($misc_ids, $paid_ids)) === count($misc_ids);
+            $comlab_ok = empty($lab_ids) ? true : count(array_intersect($lab_ids, $paid_ids)) === count($lab_ids);
+            if (!($tuition_ok && $misc_ok && $comlab_ok)) {
+                echo json_encode(['status' => 'error', 'message' => 'Cannot sign clearance. Required fees are not fully paid.']);
+                return;
+            }
+        }
+
         $enrollments = $this->db
             ->where('student_id', $student_id)
             ->get('enrollments')

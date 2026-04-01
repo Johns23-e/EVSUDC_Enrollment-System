@@ -171,15 +171,15 @@ class Welcome extends CI_Controller {
 	public function registerStudent() {
 		$fullname   = trim($this->input->post('fullname'));
 		$email      = trim($this->input->post('email'));
-		$id = trim($this->input->post('id'));
+		$id = strtoupper(trim($this->input->post('id')));
 		$role       = 'STUDENT';
 		$user = $this->Users->get_by_email($email);
 		if ($user) {
-			$db_id = $user->id;
+			$db_student_no = $this->Users->get_or_generate_student_no($user->id);
 			$db_fullname   = preg_replace('/\s+/', '', strtolower($user->fullname));
 			$input_fullname = preg_replace('/\s+/', '', strtolower($fullname));
 
-			if ($id != $db_id || $input_fullname != $db_fullname) {
+			if ($id !== strtoupper($db_student_no) || $input_fullname != $db_fullname) {
 				$this->session->set_flashdata('message', 'Student ID or Full Name does not match our records.');
 				redirect('welcome/register');
 				return;
@@ -192,7 +192,7 @@ class Welcome extends CI_Controller {
 			$data = [
 				'fullname'   => $user->fullname,
 				'email'      => $user->email,
-				'id' => $user->id,
+				'id' => $db_student_no,
 				'role'       => $user->role
 			];
 			$this->load->view('header');

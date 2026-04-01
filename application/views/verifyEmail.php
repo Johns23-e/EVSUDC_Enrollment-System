@@ -1,28 +1,53 @@
-<?php echo $this->session->flashdata('message'); ?>
-<div id='is_valid' style='display: block'>
-    <h3>Student Information</h3>
-    Full Name: <?php echo $fullname; ?><br>
-    Email: <?php echo $email; ?><br>
-    Student ID: <?php echo $id; ?><br>
-    Role: <?php echo $role; ?><br>
+<section class="page-shell">
+    <div class="page-hero">
+        <h2>Confirm Student Information</h2>
+        <p>Review your profile details before creating your account password.</p>
+    </div>
 
-    Is your Information correct?<br>
-    <a onclick="correctInfo()" style='cursor: pointer'>Yes</a>
-    <a href="<?php echo base_url('welcome/register'); ?>">No</a>
-</div>
-<div id='passwordVerify' style='display: none'>
-    <a onclick="notCorrect()">Back</a><br><br>
-    Add your password:<br>
-    <form action="<?php echo base_url('welcome/save'); ?>" method='post'>
-        Password: <input type='password' name='password' required>
-        Verify Password: <input type='password' name='verifypassword' required>
-        <input type='text' value='<?php echo $fullname?>' name='fullname' hidden>
-        <input type='email' value='<?php echo $email?>' name='email' hidden>
-        <input type='text' value='<?php echo $id?>' name='id' hidden>
-        <input type='text' value='<?php echo $role?>' name='role' hidden>
-        <input type='submit'>
-    </form>
-</div>
+    <?php if(!empty($this->session->flashdata('message'))) { ?>
+        <div class="alert alert-error"><?php echo $this->session->flashdata('message'); ?></div>
+    <?php } ?>
+
+    <div class="card" id='is_valid' style='display: block'>
+        <span class="metal-chip">Account Confirmation</span>
+        <h3>Student Information</h3>
+        <div class="grid-2">
+            <div class="field"><label>Full Name</label><input type="text" value="<?php echo $fullname; ?>" readonly></div>
+            <div class="field"><label>Email</label><input type="text" value="<?php echo $email; ?>" readonly></div>
+            <div class="field"><label>Student ID</label><input type="text" value="<?php echo $id; ?>" readonly></div>
+            <div class="field"><label>Role</label><input type="text" value="<?php echo $role; ?>" readonly></div>
+        </div>
+        <br>
+        <p class="muted">Is your information correct?</p>
+        <button type="button" class="btn-primary" onclick="correctInfo()">Yes, Continue</button>
+        <a class="btn-primary btn-secondary" href="<?php echo site_url('welcome/register'); ?>">No, Go Back</a>
+    </div>
+
+    <div class="card" id='passwordVerify' style='display: none'>
+        <span class="metal-chip">Security Setup</span>
+        <h3>Create Password</h3>
+        <button type="button" class="btn-primary btn-secondary" onclick="notCorrect()">Back</button>
+        <br><br>
+        <form action="<?php echo site_url('welcome/save'); ?>" method='post'>
+            <div class="grid-2">
+                <div class="field">
+                    <label>Password</label>
+                    <input type='password' name='password' required>
+                </div>
+                <div class="field">
+                    <label>Verify Password</label>
+                    <input type='password' name='verifypassword' required>
+                </div>
+            </div>
+            <input type='text' value='<?php echo $fullname?>' name='fullname' hidden>
+            <input type='email' value='<?php echo $email?>' name='email' hidden>
+            <input type='text' value='<?php echo $id?>' name='id' hidden>
+            <input type='text' value='<?php echo $role?>' name='role' hidden>
+            <br>
+            <button type="submit" class="btn-primary">Save Account</button>
+        </form>
+    </div>
+</section>
 <script>
     function correctInfo(){
         document.getElementById('passwordVerify').style.display = 'block';

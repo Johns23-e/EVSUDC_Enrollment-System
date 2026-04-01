@@ -23,7 +23,7 @@ error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
 | a PHP script and you can easily do that on your own.
 |
 */
-$config['base_url'] = 'http://localhost/DCEnrollmentSystem/';
+$config['base_url'] = 'http://localhost/EVSUDCEnrollmentSystem/';
 
 /*
 |--------------------------------------------------------------------------
@@ -35,7 +35,7 @@ $config['base_url'] = 'http://localhost/DCEnrollmentSystem/';
 | variable so that it is blank.
 |
 */
-$config['index_page'] = '';
+$config['index_page'] = 'index.php';
 
 /*
 |--------------------------------------------------------------------------

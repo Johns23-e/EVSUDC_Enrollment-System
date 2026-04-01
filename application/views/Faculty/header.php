@@ -14,6 +14,7 @@
 <a href="<?php echo base_url('faculty/schoolyear'); ?>"> School Year</a>
 <a href="<?php echo base_url('faculty/course'); ?>"> Courses </a>
 <a href="<?php echo base_url('faculty/assign'); ?>"> Instructor Assignnment </a>
+<a href="<?php echo base_url('faculty/registrar_assignment'); ?>"> Registrar Assignment </a>
 <a href="<?php echo base_url('faculty/clearance'); ?>"> Clearance </a>
 <a href="<?php echo base_url('faculty/ledger'); ?>"> Ledger </a>
 <a href="<?php echo base_url('faculty/help'); ?>"> Help </a>

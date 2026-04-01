@@ -316,4 +316,67 @@ class Faculty extends CI_Controller {
         }
         echo json_encode(['status' => 'success']);
     }
+
+    private function ensure_registrar_assignment_table() {
+        $this->db->query("
+            CREATE TABLE IF NOT EXISTS `registrar_alpha_assignments` (
+                `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `registrar_user_id` INT(11) NOT NULL,
+                `start_letter` CHAR(1) NOT NULL,
+                `end_letter` CHAR(1) NOT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                KEY `idx_registrar_user` (`registrar_user_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+        ");
+    }
+
+    public function registrar_assignment() {
+        $this->ensure_registrar_assignment_table();
+
+        if ($this->input->post()) {
+            $registrar_user_id = (int)$this->input->post('registrar_user_id');
+            $start_letter = strtoupper(substr(trim($this->input->post('start_letter')), 0, 1));
+            $end_letter = strtoupper(substr(trim($this->input->post('end_letter')), 0, 1));
+
+            if ($registrar_user_id <= 0 || $start_letter < 'A' || $start_letter > 'Z' || $end_letter < 'A' || $end_letter > 'Z') {
+                $this->session->set_flashdata('error', 'Invalid registrar assignment input.');
+                redirect('faculty/registrar_assignment');
+                return;
+            }
+
+            $this->db->insert('registrar_alpha_assignments', [
+                'registrar_user_id' => $registrar_user_id,
+                'start_letter' => $start_letter,
+                'end_letter' => $end_letter
+            ]);
+            $this->session->set_flashdata('success', 'Registrar assignment saved.');
+            redirect('faculty/registrar_assignment');
+            return;
+        }
+
+        $data['registrars'] = $this->db
+            ->where('role', 'REGISTRAR')
+            ->order_by('fullname', 'ASC')
+            ->get('users')
+            ->result();
+
+        $data['assignments'] = $this->db
+            ->select('a.id, a.registrar_user_id, a.start_letter, a.end_letter, u.fullname')
+            ->from('registrar_alpha_assignments a')
+            ->join('users u', 'u.id = a.registrar_user_id', 'left')
+            ->order_by('a.start_letter', 'ASC')
+            ->get()
+            ->result();
+
+        $this->load->view('faculty/header');
+        $this->load->view('faculty/registrar_assignment', $data);
+    }
+
+    public function delete_registrar_assignment($id) {
+        $this->ensure_registrar_assignment_table();
+        $this->db->where('id', (int)$id)->delete('registrar_alpha_assignments');
+        $this->session->set_flashdata('success', 'Registrar assignment deleted.');
+        redirect('faculty/registrar_assignment');
+    }
 }

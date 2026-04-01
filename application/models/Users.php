@@ -47,6 +47,63 @@ class Users extends CI_Model {
         return $this->db->get_where('users', ['email' => $email])->row();
     }
 
+    /**
+     * Ensure public student-id column exists.
+     * Internal numeric users.id stays unchanged for foreign keys.
+     */
+    private function ensure_student_no_column() {
+        $column = $this->db
+            ->query("SHOW COLUMNS FROM `users` LIKE 'student_no'")
+            ->row_array();
+
+        if (!$column) {
+            $this->db->query("ALTER TABLE `users` ADD `student_no` VARCHAR(10) NULL AFTER `id`");
+            $this->db->query("ALTER TABLE `users` ADD UNIQUE KEY `uk_users_student_no` (`student_no`)");
+        }
+    }
+
+    private function next_student_sequence($year) {
+        $prefix = $year . '-';
+        $row = $this->db
+            ->select('student_no')
+            ->from('users')
+            ->like('student_no', $prefix, 'after')
+            ->order_by('student_no', 'DESC')
+            ->limit(1)
+            ->get()
+            ->row();
+
+        if (!$row || empty($row->student_no)) {
+            return 1;
+        }
+
+        $parts = explode('-', $row->student_no);
+        $lastSeq = isset($parts[1]) ? (int)$parts[1] : 0;
+        return $lastSeq + 1;
+    }
+
+    public function get_or_generate_student_no($user_id, $year = null) {
+        $this->ensure_student_no_column();
+
+        $user = $this->db->get_where('users', ['id' => $user_id])->row();
+        if (!$user) {
+            return null;
+        }
+
+        if (!empty($user->student_no)) {
+            return $user->student_no;
+        }
+
+        $year = $year ?: date('Y');
+        $seq = $this->next_student_sequence($year);
+        $studentNo = sprintf('%04d-%05d', (int)$year, $seq);
+
+        $this->db->where('id', $user_id);
+        $this->db->update('users', ['student_no' => $studentNo]);
+
+        return $studentNo;
+    }
+
     public function insert_user_record($data) {
         $this->db->insert('users', $data);
         return $this->db->insert_id();
@@ -90,7 +147,11 @@ class Users extends CI_Model {
             $admission = $query->row_array();
             if ($admission['is_approved'] == 1) {
                 $user = $this->db->get_where('users', ['email' => $email])->row_array();
-                $admission['student_account'] = $user['id'] ?? null;
+                if (!empty($user['id'])) {
+                    $admission['student_account'] = $this->get_or_generate_student_no($user['id']);
+                } else {
+                    $admission['student_account'] = null;
+                }
             }
             return $admission;
         }

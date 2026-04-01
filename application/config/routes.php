@@ -52,3 +52,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 $route['default_controller'] = 'welcome';
 $route['404_override'] = '';
 $route['translate_uri_dashes'] = FALSE;
+
+// Friendly routes for main public pages
+$route['home']      = 'welcome/home';
+$route['login']     = 'welcome/login';
+$route['register']  = 'welcome/register';
+$route['admission'] = 'welcome/admission';
